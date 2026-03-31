@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0a0a0f">
+<link rel="manifest" href="manifest.json">
+<title>Mission Control</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+--bg:#0a0a0f;--card:#13131f;--card2:#1a1a2a;--accent:#e85d3a;--accent2:#ff7b5c;
+--green:#22c55e;--amber:#f59e0b;--text:#e8e0d8;--dim:#6b6578;--border:#2a2a3a;
+--mikasa:#8b5cf6;--ripples:#e85d3a;--oran:#3b82f6;
+}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;padding-bottom:80px}
+a{color:var(--accent);text-decoration:none}
+
+/* NAV */
+.nav{position:fixed;bottom:0;left:0;right:0;background:#0d0d18;border-top:1px solid var(--border);display:flex;z-index:100;padding-bottom:env(safe-area-inset-bottom)}
+.nav-btn{flex:1;padding:12px 4px 8px;text-align:center;color:var(--dim);font-size:10px;cursor:pointer;transition:.2s;display:flex;flex-direction:column;align-items:center;gap:4px}
+.nav-btn.active{color:var(--accent)}
+.nav-btn svg{width:22px;height:22px}
+.nav-btn.active svg{filter:drop-shadow(0 0 6px var(--accent))}
+
+/* HEADER */
+.header{padding:20px 16px 12px;text-align:center}
+.header h1{font-size:18px;font-weight:700;letter-spacing:2px;text-transform:uppercase;background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.header p{font-size:11px;color:var(--dim);margin-top:4px}
+
+/* PAGES */
+.page{display:none;padding:0 16px 16px;animation:fadeIn .3s}
+.page.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* TODAY PAGE */
+.why-card{background:linear-gradient(135deg,#1a1020,#0f1a2a);border:1px solid #2a2040;border-radius:16px;padding:16px;margin-bottom:16px;text-align:center}
+.why-card .emoji{font-size:28px;margin-bottom:8px}
+.why-card .why-text{font-size:13px;color:var(--dim);line-height:1.5}
+.why-card .why-text strong{color:var(--text)}
+
+.phase-hero{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:20px;margin-bottom:16px}
+.phase-label{font-size:11px;color:var(--accent);text-transform:uppercase;letter-spacing:2px;font-weight:600}
+.phase-name{font-size:22px;font-weight:700;margin:6px 0 12px}
+.progress-bar{height:6px;background:var(--card2);border-radius:3px;overflow:hidden;margin-bottom:6px}
+.progress-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:3px;transition:width .5s ease}
+.progress-text{font-size:11px;color:var(--dim);text-align:right}
+
+.next-label{font-size:13px;font-weight:600;color:var(--dim);text-transform:uppercase;letter-spacing:1px;margin:20px 0 12px}
+
+.task-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px 16px;margin-bottom:8px;display:flex;align-items:flex-start;gap:12px;cursor:pointer;transition:.2s;-webkit-tap-highlight-color:transparent}
+.task-card:active{transform:scale(0.98)}
+.task-card.done{opacity:.5}
+.task-card.done .task-title{text-decoration:line-through}
+.task-check{width:22px;height:22px;border:2px solid var(--border);border-radius:6px;flex-shrink:0;display:flex;align-items:center;justify-content:center;transition:.2s;margin-top:1px}
+.task-card.done .task-check{background:var(--green);border-color:var(--green)}
+.task-check svg{width:14px;height:14px;opacity:0}
+.task-card.done .task-check svg{opacity:1}
+.task-info{flex:1;min-width:0}
+.task-title{font-size:14px;font-weight:500;line-height:1.3}
+.task-meta{display:flex;gap:8px;margin-top:4px;flex-wrap:wrap}
+.task-tag{font-size:10px;padding:2px 8px;border-radius:4px;font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+.tag-ripples{background:#e85d3a20;color:var(--ripples)}
+.tag-mikasa{background:#8b5cf620;color:var(--mikasa)}
+.tag-oran{background:#3b82f620;color:var(--oran)}
+.task-time{font-size:10px;color:var(--dim)}
+.task-cost{font-size:10px;color:var(--amber)}
+
+/* ROADMAP PAGE */
+.phase-card{background:var(--card);border:1px solid var(--border);border-radius:16px;margin-bottom:12px;overflow:hidden}
+.phase-header{padding:16px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;-webkit-tap-highlight-color:transparent}
+.phase-header:active{background:var(--card2)}
+.phase-left{display:flex;align-items:center;gap:12px}
+.phase-num{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;flex-shrink:0}
+.phase-num.p0{background:#e85d3a30;color:var(--accent)}
+.phase-num.p1{background:#f59e0b30;color:var(--amber)}
+.phase-num.p2{background:#8b5cf630;color:var(--mikasa)}
+.phase-num.p3{background:#22c55e30;color:var(--green)}
+.phase-num.p4{background:#3b82f630;color:var(--oran)}
+.phase-num.p5{background:#ec489930;color:#ec4899}
+.phase-num.p6{background:#6366f130;color:#6366f1}
+.phase-h-info h3{font-size:14px;font-weight:600}
+.phase-h-info p{font-size:11px;color:var(--dim);margin-top:2px}
+.phase-h-progress{font-size:12px;font-weight:600;color:var(--dim)}
+.phase-h-progress.complete{color:var(--green)}
+.phase-arrow{color:var(--dim);transition:.2s;font-size:18px}
+.phase-card.open .phase-arrow{transform:rotate(180deg)}
+.phase-tasks{display:none;padding:0 16px 16px;border-top:1px solid var(--border)}
+.phase-card.open .phase-tasks{display:block}
+.phase-tasks .task-card{border:1px solid transparent;background:var(--card2)}
+.phase-target{font-size:11px;color:var(--dim);padding:12px 0 4px;font-style:italic}
+
+/* RULES PAGE */
+.rules-section{margin-bottom:24px}
+.rules-section h2{font-size:16px;font-weight:700;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+.rule{display:flex;gap:10px;margin-bottom:10px;font-size:13px;line-height:1.5}
+.rule-icon{flex-shrink:0;font-size:16px;margin-top:1px}
+.rule strong{color:var(--text)}
+.rule span{color:var(--dim)}
+
+.role-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:8px}
+.role-name{font-size:14px;font-weight:600;color:var(--accent)}
+.role-what{font-size:12px;color:var(--text);margin-top:4px}
+.role-lesson{font-size:11px;color:var(--dim);margin-top:6px;font-style:italic}
+
+/* STATS PAGE */
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px}
+.stat-box{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;text-align:center}
+.stat-num{font-size:28px;font-weight:700;background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.stat-label{font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:1px;margin-top:4px}
+.stat-box.wide{grid-column:1/-1}
+.stat-box.wide .stat-num{font-size:36px}
+
+.revenue-section{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:16px;margin-bottom:16px}
+.revenue-section h3{font-size:14px;font-weight:600;margin-bottom:12px}
+.revenue-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px}
+.revenue-row:last-child{border:none}
+.revenue-label{color:var(--dim)}
+.revenue-target{color:var(--text);font-weight:500}
+
+.streak-bar{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:16px}
+.streak-title{font-size:12px;color:var(--dim);margin-bottom:8px}
+.streak-days{display:flex;gap:3px;flex-wrap:wrap}
+.streak-day{width:14px;height:14px;border-radius:3px;background:var(--card2)}
+.streak-day.active{background:var(--accent)}
+.streak-day.today{border:1px solid var(--accent)}
+
+/* LINKS */
+.links-section{margin-top:16px}
+.link-card{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin-bottom:6px;font-size:13px;cursor:pointer;transition:.2s}
+.link-card:active{background:var(--card2)}
+.link-icon{font-size:16px}
+
+/* SCHEDULE */
+.schedule{margin-top:16px}
+.sched-day{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin-bottom:6px}
+.sched-day-name{font-size:12px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:1px}
+.sched-items{margin-top:6px;font-size:12px;color:var(--dim);line-height:1.6}
+.sched-items span{display:inline-block;padding:1px 6px;border-radius:4px;margin:1px 2px;font-size:10px}
+.sched-ripples{background:#e85d3a20;color:var(--ripples)}
+.sched-mikasa{background:#8b5cf620;color:var(--mikasa)}
+.sched-content{background:#3b82f620;color:var(--oran)}
+
+/* RESET BUTTON */
+.reset-btn{display:block;margin:32px auto 0;padding:10px 20px;background:transparent;border:1px solid #4a2020;color:#aa4444;border-radius:8px;font-size:12px;cursor:pointer}
+.reset-btn:active{background:#2a1010}
+
+/* CONFETTI */
+.confetti-container{position:fixed;top:0;left:0;right:0;bottom:0;pointer-events:none;z-index:200}
+.confetti{position:absolute;width:8px;height:8px;border-radius:2px;animation:confettiFall 1.5s ease-out forwards}
+@keyframes confettiFall{0%{transform:translateY(-20px) rotate(0deg);opacity:1}100%{transform:translateY(100vh) rotate(720deg);opacity:0}}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Mission Control</h1>
+  <p id="header-date"></p>
+</div>
+
+<!-- TODAY -->
+<div class="page active" id="page-today">
+  <div class="why-card" id="why-card"></div>
+  <div class="phase-hero" id="phase-hero"></div>
+  <div class="next-label">What's Next</div>
+  <div id="next-tasks"></div>
+</div>
+
+<!-- ROADMAP -->
+<div class="page" id="page-roadmap"></div>
+
+<!-- RULES -->
+<div class="page" id="page-rules">
+  <div class="rules-section">
+    <h2>The Do's</h2>
+    <div id="dos-list"></div>
+  </div>
+  <div class="rules-section">
+    <h2>The Don'ts</h2>
+    <div id="donts-list"></div>
+  </div>
+  <div class="rules-section">
+    <h2>Role Models</h2>
+    <div id="roles-list"></div>
+  </div>
+  <div class="rules-section">
+    <h2>Weekly Schedule</h2>
+    <div class="schedule" id="schedule"></div>
+  </div>
+</div>
+
+<!-- STATS -->
+<div class="page" id="page-stats">
+  <div class="stat-grid" id="stat-grid"></div>
+  <div class="revenue-section" id="revenue-section"></div>
+  <div class="streak-bar" id="streak-bar"></div>
+  <div class="links-section">
+    <div class="next-label">Key Links</div>
+    <div id="links-list"></div>
+  </div>
+  <button class="reset-btn" onclick="if(confirm('Reset all progress? This cannot be undone.')){localStorage.clear();location.reload()}">Reset All Progress</button>
+</div>
+
+<!-- NAV -->
+<nav class="nav">
+  <div class="nav-btn active" data-page="today">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+    Today
+  </div>
+  <div class="nav-btn" data-page="roadmap">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+    Roadmap
+  </div>
+  <div class="nav-btn" data-page="rules">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+    Rules
+  </div>
+  <div class="nav-btn" data-page="stats">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>
+    Stats
+  </div>
+</nav>
+
+<div class="confetti-container" id="confetti"></div>
+
+<script>
+// ============ DATA ============
+const PHASES = [
+  {
+    id:0, name:"Ignition", dates:"April 1–6", color:"p0",
+    target:"Unblock everything. Cost: ~GBP 100. Time: 2 hours.",
+    tasks:[
+      {id:"0a",title:"Create LemonSqueezy account",time:"25 min",cost:"FREE",brand:"ripples"},
+      {id:"0b",title:"Get LemonSqueezy API key",time:"5 min",cost:"FREE",brand:"ripples"},
+      {id:"0c",title:"Create Kit (ConvertKit) account",time:"15 min",cost:"FREE",brand:"ripples"},
+      {id:"0d",title:"Register MCPS (mechanical rights)",time:"30 min",cost:"GBP 100",brand:"ripples"},
+      {id:"0e",title:"Register The MLC (US mechanicals)",time:"15 min",cost:"FREE",brand:"ripples"},
+      {id:"0f",title:"Register SoundExchange",time:"15 min",cost:"FREE",brand:"ripples"},
+      {id:"0g",title:"Register PPL (UK neighboring rights)",time:"15 min",cost:"FREE",brand:"ripples"},
+      {id:"0h",title:"Register Identifyy (Content ID)",time:"15 min",cost:"FREE",brand:"ripples"},
+    ]
+  },
+  {
+    id:1, name:"First Sales", dates:"April 7–20", color:"p1",
+    target:"Target: $500–2,000 + first MIKASA retainer",
+    tasks:[
+      {id:"1a",title:"List 3 free plugins on LemonSqueezy (email-gated)",time:"1 hr",cost:"FREE",brand:"ripples"},
+      {id:"1b",title:"List 10 paid plugins on LemonSqueezy",time:"2 hrs",cost:"FREE",brand:"ripples"},
+      {id:"1c",title:'Create "Full Collection" bundle ($149)',time:"30 min",cost:"FREE",brand:"ripples"},
+      {id:"1d",title:"List ALL plugins on KVR Audio",time:"1 hr",cost:"FREE",brand:"ripples"},
+      {id:"1e",title:"Set up Kit welcome email automation",time:"1 hr",cost:"FREE",brand:"ripples"},
+      {id:"1f",title:"Post free plugins on Reddit",time:"30 min",cost:"FREE",brand:"ripples"},
+      {id:"1g",title:"Package first sample pack ($19–29)",time:"2 hrs",cost:"FREE",brand:"ripples"},
+      {id:"1h",title:"Finish + list eBook #1",time:"3 hrs",cost:"FREE",brand:"ripples"},
+      {id:"1i",title:"Eve: Register MIKASA as Osek Murshe",time:"2 hrs",cost:"~NIS 500",brand:"mikasa"},
+      {id:"1j",title:"Eve: Set up Green Invoice",time:"30 min",cost:"FREE trial",brand:"mikasa"},
+      {id:"1k",title:"Eve: Identify 5 potential clients",time:"1 hr",cost:"FREE",brand:"mikasa"},
+      {id:"1l",title:"Eve: Pitch 3 founding clients",time:"ongoing",cost:"FREE",brand:"mikasa"},
+    ]
+  },
+  {
+    id:2, name:"Stabilize", dates:"April 21 – May 15", color:"p2",
+    target:"Target: $2–5K/month (MIKASA) + $1–2K (plugins)",
+    tasks:[
+      {id:"2a",title:"LemonSqueezy API → Dashboard integration",time:"session",cost:"FREE",brand:"ripples"},
+      {id:"2b",title:"Kit email nurture → upsell sequences",time:"2 hrs",cost:"FREE",brand:"ripples"},
+      {id:"2c",title:"Package 2 more sample packs",time:"3 hrs",cost:"FREE",brand:"ripples"},
+      {id:"2d",title:"Submit 40+ tracks to sync libraries",time:"4 hrs",cost:"$49 Songtradr",brand:"ripples"},
+      {id:"2e",title:"Create English RIPPLES YouTube channel",time:"1 hr",cost:"FREE",brand:"ripples"},
+      {id:"2f",title:"Record first 3 plugin tutorial videos",time:"6 hrs",cost:"FREE",brand:"ripples"},
+      {id:"2g",title:"Fix logo creator (transparent backgrounds)",time:"session",cost:"FREE",brand:"mikasa"},
+      {id:"2h",title:"Fix mockup generator (real logo integration)",time:"session",cost:"FREE",brand:"mikasa"},
+      {id:"2i",title:"Eve: Close 2–3 more clients",time:"ongoing",cost:"FREE",brand:"mikasa"},
+      {id:"2j",title:"Define MIKASA audio/podcast/video packages",time:"2 hrs",cost:"FREE",brand:"mikasa"},
+      {id:"2k",title:"Continue Hebrew podcast (weekly)",time:"weekly",cost:"FREE",brand:"oran"},
+      {id:"2l",title:"Start inviting podcast guests",time:"ongoing",cost:"FREE",brand:"oran"},
+    ]
+  },
+  {
+    id:3, name:"Content & Courses", dates:"May 16 – June 30", color:"p3",
+    target:"Target: $5–8K/month combined",
+    tasks:[
+      {id:"3a",title:"Film FIRST course (pick your favorite syllabus)",time:"10+ hrs",cost:"FREE",brand:"ripples"},
+      {id:"3b",title:"List course on LemonSqueezy/Thinkific",time:"2 hrs",cost:"FREE",brand:"ripples"},
+      {id:"3c",title:"English YouTube: 2 videos/week",time:"weekly",cost:"FREE",brand:"ripples"},
+      {id:"3d",title:"Apply to Plugin Boutique",time:"1 hr",cost:"FREE",brand:"ripples"},
+      {id:"3e",title:"Apply to Splice rent-to-own",time:"1 hr",cost:"FREE",brand:"ripples"},
+      {id:"3f",title:"Apple Developer ID ($99/year)",time:"30 min",cost:"$99",brand:"ripples"},
+      {id:"3g",title:"AAX support application (Avid Dev Program)",time:"1 hr",cost:"FREE",brand:"ripples"},
+      {id:"3h",title:"Launch RIPPLES Discord community",time:"2 hrs",cost:"FREE",brand:"ripples"},
+    ]
+  },
+  {
+    id:4, name:"Scale", dates:"July – September", color:"p4",
+    target:"Target: $8–15K/month combined",
+    tasks:[
+      {id:"4a",title:"Fix Rift plugin (guitar testing + UI rewrite)",time:"sessions",cost:"FREE",brand:"ripples"},
+      {id:"4b",title:"Build 1 new plugin from concepts",time:"sessions",cost:"FREE",brand:"ripples"},
+      {id:"4c",title:"Film second course",time:"10+ hrs",cost:"FREE",brand:"ripples"},
+      {id:"4d",title:"English YouTube: target 1K subscribers",time:"ongoing",cost:"FREE",brand:"ripples"},
+      {id:"4e",title:"10+ MIKASA clients active",time:"ongoing",cost:"FREE",brand:"mikasa"},
+      {id:"4f",title:"Explore white-label plugin services",time:"research",cost:"FREE",brand:"ripples"},
+      {id:"4g",title:"UIDesigner overhaul (latest plugin styles)",time:"sessions",cost:"FREE",brand:"ripples"},
+    ]
+  },
+  {
+    id:5, name:"Compound", dates:"October – December", color:"p5",
+    target:"Year 1 total target: $80–150K",
+    tasks:[
+      {id:"5a",title:"Launch Hebrew course (authority from podcast)",time:"10+ hrs",cost:"FREE",brand:"oran"},
+      {id:"5b",title:"Launch plugin subscription model",time:"sessions",cost:"FREE",brand:"ripples"},
+      {id:"5c",title:"First white-label project ($5–15K)",time:"ongoing",cost:"FREE",brand:"ripples"},
+      {id:"5d",title:"20+ MIKASA clients",time:"ongoing",cost:"FREE",brand:"mikasa"},
+      {id:"5e",title:"Plugin revenue $5–8K/month",time:"ongoing",cost:"FREE",brand:"ripples"},
+      {id:"5f",title:"LOUD & CLEAR game development begins",time:"sessions",cost:"FREE",brand:"ripples"},
+    ]
+  }
+];
+
+const DOS = [
+  {icon:"🚀",text:"<strong>Ship before perfect.</strong> <span>A listed plugin making $0.01 beats an unlisted plugin making $0.</span>"},
+  {icon:"🎁",text:"<strong>Free plugins = best marketing.</strong> <span>Valhalla Supermassive has 2M+ downloads. Each one is a billboard for paid plugins.</span>"},
+  {icon:"🌍",text:"<strong>Two audiences, two languages.</strong> <span>Hebrew for Israeli authority + MIKASA. English for plugins + global sales.</span>"},
+  {icon:"💰",text:"<strong>MIKASA money NOW, plugin money BUILDS.</strong> <span>Eve's clients pay rent today. Plugins compound over months.</span>"},
+  {icon:"📋",text:"<strong>Register for EVERY royalty stream.</strong> <span>You're leaving $5K–$100K+ on the table right now.</span>"},
+  {icon:"🤝",text:"<strong>Eve closes, Oran delivers.</strong> <span>She's the sales engine. You're the production engine.</span>"},
+  {icon:"🎤",text:"<strong>Keep Bo Nedaber pure.</strong> <span>Never sell on it. Your authenticity IS the asset.</span>"},
+  {icon:"📍",text:"<strong>Be where producers already are.</strong> <span>KVR, Reddit, Plugin Boutique, Splice. Don't make them come to you.</span>"},
+  {icon:"1️⃣",text:"<strong>One phase at a time.</strong> <span>Finish Phase 0 before thinking about Phase 3.</span>"},
+  {icon:"📝",text:"<strong>Update this roadmap</strong> <span>every time you work with Claude. This is the living document.</span>"},
+];
+
+const DONTS = [
+  {icon:"🚫",text:"<strong>Don't sell on Bo Nedaber.</strong> <span>It will alienate your audience and kill the magic.</span>"},
+  {icon:"💸",text:"<strong>Don't spend on ads</strong> <span>until organic sales prove demand.</span>"},
+  {icon:"🔨",text:"<strong>Don't build more plugins</strong> <span>before selling the existing 13.</span>"},
+  {icon:"⚠️",text:"<strong>Don't mix RIPPLES and MIKASA.</strong> <span>Different companies, different brands, different audiences.</span>"},
+  {icon:"🎨",text:"<strong>Don't redesign finished plugins.</strong> <span>They're done. Ship them.</span>"},
+  {icon:"📊",text:"<strong>Don't compare to 10–20 year old companies.</strong> <span>Valhalla took 7 years. You're at year 0 of selling.</span>"},
+  {icon:"🤯",text:"<strong>Don't try everything at once.</strong> <span>Follow the phases. Phase 0 first.</span>"},
+  {icon:"⏳",text:"<strong>Don't wait for the perfect moment.</strong> <span>There isn't one. The moment is now.</span>"},
+  {icon:"😰",text:"<strong>Don't let fear stop you.</strong> <span>If nobody buys, you lost GBP 100 and some time. Not your house.</span>"},
+  {icon:"❤️",text:"<strong>Don't forget why.</strong> <span>Mikasa. Baby #2. Eve. The house. Stability. Family.</span>"},
+];
+
+const ROLES = [
+  {name:"Sean Costello (Valhalla DSP)",what:"Got fired 2008. Learned JUCE. 3-person team. $5.8M/year.",lesson:"$50 flat pricing, no sales ever. Trust = revenue."},
+  {name:"Steve Duda (Xfer / Serum)",what:"Built ONE synth for 3 years. #1 most-used synth plugin.",lesson:"One killer product beats 20 good ones."},
+  {name:"Baby Audio (Caspar Bock)",what:"Started 2019. 500K users by 2025. ~3 plugins/year.",lesson:"Your build speed matches his. Your gap = marketing."},
+  {name:"Andrew Huang",what:"YouTube first (2.37M subs), then products. Wife runs business.",lesson:"Content → Audience → Products. This is your blueprint."},
+  {name:"FabFilter",what:"Two Dutch devs, bootstrapped 20 years. Pro-Q changed everything.",lesson:"Utility plugins > creative plugins for market size."},
+  {name:"Waves Audio",what:"Two Israelis in a studio. Founded 1992. Now 150+ employees.",lesson:"Started exactly where you are. In Israel."},
+];
+
+const SCHEDULE = [
+  {day:"Sunday",items:[{t:"Plugin support / community",b:"ripples"},{t:"Eve: client meetings",b:"mikasa"}]},
+  {day:"Monday",items:[{t:"Studio work / builds",b:"ripples"},{t:"Client deliverables",b:"mikasa"},{t:"Record podcast",b:"content"}]},
+  {day:"Tuesday",items:[{t:"Plugin development",b:"ripples"},{t:"Client deliverables",b:"mikasa"},{t:"Edit + publish podcast",b:"content"}]},
+  {day:"Wednesday",items:[{t:"YouTube recording (English)",b:"ripples"},{t:"Eve: new leads",b:"mikasa"}]},
+  {day:"Thursday",items:[{t:"Plugin dev / course filming",b:"ripples"},{t:"Client deliverables",b:"mikasa"},{t:"Bo Nedaber filming",b:"content"}]},
+  {day:"Friday",items:[{t:"Admin (royalties, emails, metrics)",b:"ripples"},{t:"Eve: reports + invoicing",b:"mikasa"},{t:"Edit + publish Bo Nedaber",b:"content"}]},
+  {day:"Saturday",items:[{t:"REST. Family. Mikasa. Eve. Baby. Life.",b:"content"}]},
+];
+
+const LINKS = [
+  {name:"LemonSqueezy",url:"https://lemonsqueezy.com",icon:"🍋"},
+  {name:"Kit (ConvertKit)",url:"https://kit.com",icon:"📧"},
+  {name:"KVR Audio",url:"https://kvraudio.com",icon:"🎛️"},
+  {name:"The MLC",url:"https://themlc.com",icon:"📄"},
+  {name:"SoundExchange",url:"https://soundexchange.com",icon:"📄"},
+  {name:"PPL",url:"https://ppluk.com",icon:"📄"},
+  {name:"Identifyy",url:"https://identifyy.com",icon:"📺"},
+  {name:"Songtradr",url:"https://songtradr.com",icon:"🎵"},
+  {name:"Plugin Boutique",url:"https://pluginboutique.com",icon:"🔌"},
+  {name:"Splice",url:"https://splice.com",icon:"🎹"},
+];
+
+const WHYS = [
+  {emoji:"🏠",text:"You're building a <strong>house</strong> for your family. Every task checked off is a brick."},
+  {emoji:"👨‍👩‍👧",text:"<strong>Mikasa, Eve, Baby #2.</strong> They're why you push. They're why you don't stop."},
+  {emoji:"⏰",text:"You've seen the clock. <strong>Use it.</strong> Not to panic — to cut through the bullshit."},
+  {emoji:"🔥",text:"You survived a heart attack at 28. You're still here. <strong>Make it count.</strong>"},
+  {emoji:"💪",text:"13 plugins built. 70+ episodes. 2M views. You're <strong>not starting from zero.</strong>"},
+  {emoji:"🎯",text:"The cannon is loaded. <strong>Light the fuse.</strong>"},
+  {emoji:"🌊",text:"<strong>RIPPLES</strong> — small waves become tsunamis. Keep pushing."},
+];
+
+// ============ STATE ============
+function getState(){
+  try{return JSON.parse(localStorage.getItem('mc_state'))||{}}catch(e){return{}}
+}
+function setState(s){localStorage.setItem('mc_state',JSON.stringify(s))}
+function isTaskDone(id){return !!getState()[id]}
+function toggleTask(id){
+  const s=getState();
+  if(s[id]){delete s[id]}else{s[id]=Date.now()}
+  setState(s);
+  return !!s[id];
+}
+function getStreak(){
+  try{return JSON.parse(localStorage.getItem('mc_streak'))||[]}catch(e){return[]}
+}
+function markToday(){
+  const today=new Date().toISOString().slice(0,10);
+  let streak=getStreak();
+  if(!streak.includes(today)){streak.push(today);localStorage.setItem('mc_streak',JSON.stringify(streak))}
+}
+
+// ============ RENDER ============
+function getCurrentPhase(){
+  for(const p of PHASES){
+    const done=p.tasks.filter(t=>isTaskDone(t.id)).length;
+    if(done<p.tasks.length) return p;
+  }
+  return PHASES[PHASES.length-1];
+}
+
+function getPhaseProgress(p){
+  const done=p.tasks.filter(t=>isTaskDone(t.id)).length;
+  return{done,total:p.tasks.length,pct:Math.round((done/p.tasks.length)*100)};
+}
+
+function getTotalProgress(){
+  let done=0,total=0;
+  PHASES.forEach(p=>{p.tasks.forEach(t=>{total++;if(isTaskDone(t.id))done++})});
+  return{done,total,pct:Math.round((done/total)*100)};
+}
+
+function renderTaskCard(t,showPhase){
+  const done=isTaskDone(t.id);
+  return `<div class="task-card ${done?'done':''}" data-task="${t.id}">
+    <div class="task-check"><svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3"><path d="M5 13l4 4L19 7"/></svg></div>
+    <div class="task-info">
+      <div class="task-title">${t.title}</div>
+      <div class="task-meta">
+        <span class="task-tag tag-${t.brand}">${t.brand}</span>
+        ${t.time?`<span class="task-time">${t.time}</span>`:''}
+        ${t.cost&&t.cost!=='FREE'?`<span class="task-cost">${t.cost}</span>`:''}
+      </div>
+    </div>
+  </div>`;
+}
+
+function renderToday(){
+  // Why card
+  const why=WHYS[Math.floor(Math.random()*WHYS.length)];
+  document.getElementById('why-card').innerHTML=`<div class="emoji">${why.emoji}</div><div class="why-text">${why.text}</div>`;
+
+  // Phase hero
+  const cp=getCurrentPhase();
+  const prog=getPhaseProgress(cp);
+  document.getElementById('phase-hero').innerHTML=`
+    <div class="phase-label">Current Phase</div>
+    <div class="phase-name">Phase ${cp.id}: ${cp.name}</div>
+    <div class="progress-bar"><div class="progress-fill" style="width:${prog.pct}%"></div></div>
+    <div class="progress-text">${prog.done}/${prog.total} tasks (${prog.pct}%)</div>`;
+
+  // Next tasks
+  const nextTasks=cp.tasks.filter(t=>!isTaskDone(t.id)).slice(0,5);
+  const el=document.getElementById('next-tasks');
+  if(nextTasks.length===0){
+    el.innerHTML=`<div style="text-align:center;padding:32px;color:var(--green);font-size:16px;font-weight:600">Phase complete! Move to the Roadmap for the next phase.</div>`;
+  }else{
+    el.innerHTML=nextTasks.map(t=>renderTaskCard(t)).join('');
+  }
+}
+
+function renderRoadmap(){
+  const el=document.getElementById('page-roadmap');
+  const cp=getCurrentPhase();
+  el.innerHTML=PHASES.map(p=>{
+    const prog=getPhaseProgress(p);
+    const isOpen=p.id===cp.id;
+    return `<div class="phase-card ${isOpen?'open':''}" data-phase="${p.id}">
+      <div class="phase-header">
+        <div class="phase-left">
+          <div class="phase-num ${p.color}">${p.id}</div>
+          <div class="phase-h-info">
+            <h3>${p.name}</h3>
+            <p>${p.dates}</p>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px">
+          <div class="phase-h-progress ${prog.pct===100?'complete':''}">${prog.pct}%</div>
+          <div class="phase-arrow">▾</div>
+        </div>
+      </div>
+      <div class="phase-tasks">
+        <div class="phase-target">${p.target}</div>
+        ${p.tasks.map(t=>renderTaskCard(t)).join('')}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderRules(){
+  document.getElementById('dos-list').innerHTML=DOS.map(d=>`<div class="rule"><div class="rule-icon">${d.icon}</div><div>${d.text}</div></div>`).join('');
+  document.getElementById('donts-list').innerHTML=DONTS.map(d=>`<div class="rule"><div class="rule-icon">${d.icon}</div><div>${d.text}</div></div>`).join('');
+  document.getElementById('roles-list').innerHTML=ROLES.map(r=>`<div class="role-card"><div class="role-name">${r.name}</div><div class="role-what">${r.what}</div><div class="role-lesson">"${r.lesson}"</div></div>`).join('');
+  document.getElementById('schedule').innerHTML=SCHEDULE.map(s=>`<div class="sched-day"><div class="sched-day-name">${s.day}</div><div class="sched-items">${s.items.map(i=>`<span class="sched-${i.b==='content'?'content':i.b==='mikasa'?'mikasa':'ripples'}">${i.t}</span>`).join(' ')}</div></div>`).join('');
+}
+
+function renderStats(){
+  const total=getTotalProgress();
+  const cp=getCurrentPhase();
+  const startDate=new Date('2026-04-01');
+  const now=new Date();
+  const daysSince=Math.max(0,Math.floor((now-startDate)/(1000*60*60*24)));
+
+  document.getElementById('stat-grid').innerHTML=`
+    <div class="stat-box wide"><div class="stat-num">${total.pct}%</div><div class="stat-label">Overall Progress</div></div>
+    <div class="stat-box"><div class="stat-num">${total.done}</div><div class="stat-label">Tasks Done</div></div>
+    <div class="stat-box"><div class="stat-num">${total.total-total.done}</div><div class="stat-label">Remaining</div></div>
+    <div class="stat-box"><div class="stat-num">${daysSince}</div><div class="stat-label">Days Since Launch</div></div>
+    <div class="stat-box"><div class="stat-num">${cp.id}</div><div class="stat-label">Current Phase</div></div>`;
+
+  document.getElementById('revenue-section').innerHTML=`<h3>Year 1 Revenue Targets</h3>
+    <div class="revenue-row"><span class="revenue-label">MIKASA Clients</span><span class="revenue-target">$60–100K</span></div>
+    <div class="revenue-row"><span class="revenue-label">Plugin Sales</span><span class="revenue-target">$30–50K</span></div>
+    <div class="revenue-row"><span class="revenue-label">Music Royalties</span><span class="revenue-target">$5–15K</span></div>
+    <div class="revenue-row"><span class="revenue-label">Courses</span><span class="revenue-target">$5–10K</span></div>
+    <div class="revenue-row"><span class="revenue-label">Sync</span><span class="revenue-target">$3–10K</span></div>
+    <div class="revenue-row"><span class="revenue-label">Samples + eBooks</span><span class="revenue-target">$5–10K</span></div>
+    <div class="revenue-row" style="font-weight:700;color:var(--accent)"><span>YEAR 1 TOTAL</span><span>$115–210K</span></div>`;
+
+  // Streak
+  const streak=getStreak();
+  const last30=[];
+  for(let i=29;i>=0;i--){
+    const d=new Date();d.setDate(d.getDate()-i);
+    const ds=d.toISOString().slice(0,10);
+    last30.push({date:ds,active:streak.includes(ds),today:i===0});
+  }
+  document.getElementById('streak-bar').innerHTML=`<div class="streak-title">Activity (Last 30 Days)</div><div class="streak-days">${last30.map(d=>`<div class="streak-day ${d.active?'active':''} ${d.today?'today':''}"></div>`).join('')}</div>`;
+
+  document.getElementById('links-list').innerHTML=LINKS.map(l=>`<a href="${l.url}" target="_blank" class="link-card"><span class="link-icon">${l.icon}</span>${l.name}</a>`).join('');
+}
+
+function renderAll(){
+  renderToday();
+  renderRoadmap();
+  renderRules();
+  renderStats();
+}
+
+// ============ EVENTS ============
+document.addEventListener('click',e=>{
+  // Nav
+  const navBtn=e.target.closest('.nav-btn');
+  if(navBtn){
+    document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+    navBtn.classList.add('active');
+    document.getElementById('page-'+navBtn.dataset.page).classList.add('active');
+    window.scrollTo(0,0);
+    return;
+  }
+
+  // Task toggle
+  const taskCard=e.target.closest('.task-card');
+  if(taskCard){
+    const id=taskCard.dataset.task;
+    const nowDone=toggleTask(id);
+    if(nowDone){
+      taskCard.classList.add('done');
+      spawnConfetti(taskCard);
+      markToday();
+    }else{
+      taskCard.classList.remove('done');
+    }
+    // Refresh stats in background
+    setTimeout(()=>{renderToday();renderRoadmap();renderStats()},300);
+    return;
+  }
+
+  // Phase expand
+  const phaseHeader=e.target.closest('.phase-header');
+  if(phaseHeader){
+    phaseHeader.closest('.phase-card').classList.toggle('open');
+    return;
+  }
+});
+
+// ============ CONFETTI ============
+function spawnConfetti(el){
+  const rect=el.getBoundingClientRect();
+  const container=document.getElementById('confetti');
+  const colors=['#e85d3a','#ff7b5c','#22c55e','#f59e0b','#8b5cf6','#3b82f6'];
+  for(let i=0;i<12;i++){
+    const c=document.createElement('div');
+    c.className='confetti';
+    c.style.left=(rect.left+rect.width/2+Math.random()*60-30)+'px';
+    c.style.top=(rect.top)+'px';
+    c.style.background=colors[Math.floor(Math.random()*colors.length)];
+    c.style.animationDuration=(1+Math.random())+'s';
+    container.appendChild(c);
+    setTimeout(()=>c.remove(),2000);
+  }
+}
+
+// ============ INIT ============
+const now=new Date();
+const days=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const months=['January','February','March','April','May','June','July','August','September','October','November','December'];
+document.getElementById('header-date').textContent=`${days[now.getDay()]}, ${months[now.getMonth()]} ${now.getDate()}, ${now.getFullYear()}`;
+
+markToday();
+renderAll();
+
+// Service worker
+if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+</script>
+</body>
+</html>
